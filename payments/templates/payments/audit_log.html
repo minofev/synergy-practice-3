@@ -11,7 +11,7 @@
       <td>{{ entry.created_at|date:"d.m.Y H:i" }}</td>
       <td>{{ entry.user.get_full_name|default:entry.user.username }}</td>
       <td>{{ entry.get_action_display }}</td>
-      <td><a href="{% url 'payments:contract_detail' entry.contract_id %}">{{ entry.contract.number }}</a></td>
+      <td>{% if entry.contract_id %}<a href="{% url 'payments:contract_detail' entry.contract_id %}">{{ entry.contract.number }}</a>{% else %}—{% endif %}</td>
       <td>{{ entry.details }}</td>
     </tr>
     {% endfor %}

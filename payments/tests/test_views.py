@@ -3,7 +3,7 @@ from datetime import date
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from payments.models import Contract, Payment, Student
+from payments.models import AuditLog, Contract, Payment, Student
 
 from .factories import make_contract, make_user, pay
 
@@ -144,6 +144,16 @@ class AccountantFlowTests(TestCase):
         self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
         self.assertIn("Договор;Студент;Группа;Задолженность", content)
         self.assertIn(f"{contract.number};Иванов Иван;ЦЭБ-241;100000,00;01.09.2026", content)
+
+        entry = AuditLog.objects.get(action=AuditLog.Action.DEBTORS_EXPORTED)
+        self.assertEqual(entry.user, self.user)
+        self.assertIsNone(entry.contract)
+        self.assertIn("строк: 1", entry.details)
+        self.assertContains(self.client.get(reverse("payments:audit_log")), "Выгружен список должников")
+
+    def test_debtors_page_is_not_logged(self):
+        self.client.get(reverse("payments:debtors"))
+        self.assertFalse(AuditLog.objects.filter(action=AuditLog.Action.DEBTORS_EXPORTED).exists())
 
     def test_tax_certificate(self):
         contract = make_contract(self.user)

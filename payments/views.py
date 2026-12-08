@@ -176,6 +176,11 @@ def debtors_report(request):
                 f"{summary.overdue_since:%d.%m.%Y}" if summary.overdue_since else "",
                 contract.student.email,
             ])
+        AuditLog.objects.create(
+            user=request.user,
+            action=AuditLog.Action.DEBTORS_EXPORTED,
+            details=f"Файл CSV на {today:%d.%m.%Y}, строк: {len(rows)}",
+        )
         return response
     return render(request, "payments/debtors.html", {"rows": rows, "today": today})
 

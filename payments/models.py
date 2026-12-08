@@ -144,11 +144,15 @@ class AuditLog(models.Model):
         PAYMENT_POSTED = "payment_posted", "Проведена оплата"
         PAYMENT_REVERSED = "payment_reversed", "Сторнирована оплата"
         CONTRACT_TERMINATED = "contract_terminated", "Расторгнут договор"
+        DEBTORS_EXPORTED = "debtors_exported", "Выгружен список должников"
 
     created_at = models.DateTimeField("Время", auto_now_add=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name="Пользователь")
     action = models.CharField("Действие", max_length=30, choices=Action.choices)
-    contract = models.ForeignKey(Contract, on_delete=models.PROTECT, related_name="audit", verbose_name="Договор")
+    # Пусто для действий, которые относятся сразу ко многим договорам (выгрузка отчёта)
+    contract = models.ForeignKey(
+        Contract, on_delete=models.PROTECT, related_name="audit", verbose_name="Договор", null=True, blank=True
+    )
     details = models.TextField("Подробности", blank=True)
 
     class Meta:
