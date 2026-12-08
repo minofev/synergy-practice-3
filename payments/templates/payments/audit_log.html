@@ -1,0 +1,23 @@
+{% extends "payments/base.html" %}
+{% block title %}Журнал действий{% endblock %}
+{% block content %}
+<h1>Журнал действий</h1>
+<section class="card">
+  {% if entries %}
+  <table>
+    <tr><th>Время</th><th>Пользователь</th><th>Действие</th><th>Договор</th><th>Подробности</th></tr>
+    {% for entry in entries %}
+    <tr>
+      <td>{{ entry.created_at|date:"d.m.Y H:i" }}</td>
+      <td>{{ entry.user.get_full_name|default:entry.user.username }}</td>
+      <td>{{ entry.get_action_display }}</td>
+      <td><a href="{% url 'payments:contract_detail' entry.contract_id %}">{{ entry.contract.number }}</a></td>
+      <td>{{ entry.details }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">Записей пока нет.</p>
+  {% endif %}
+</section>
+{% endblock %}

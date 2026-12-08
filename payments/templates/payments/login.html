@@ -1,0 +1,16 @@
+{% extends "payments/base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<section class="card login">
+  <h1>Учёт оплаты обучения</h1>
+  <p class="muted">Департамент финансового мониторинга обучающихся</p>
+  <form method="post">
+    {% csrf_token %}
+    {% if form.errors %}<div class="alert alert-error">Неверное имя пользователя или пароль.</div>{% endif %}
+    <label>Имя пользователя {{ form.username }}</label>
+    <label>Пароль {{ form.password }}</label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Войти</button>
+  </form>
+</section>
+{% endblock %}

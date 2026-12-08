@@ -1,0 +1,36 @@
+{% extends "payments/base.html" %}
+{% load money %}
+{% block title %}Справка об оплате за {{ year }} год{% endblock %}
+{% block content %}
+<div class="page-head no-print">
+  <a href="{% url 'payments:contract_detail' contract.pk %}">← К договору</a>
+  <button type="button" onclick="window.print()">Печать</button>
+</div>
+
+<article class="card certificate">
+  <h1>Справка об оплате образовательных услуг</h1>
+  <p class="muted">Сведения для оформления справки по форме КНД 1151158 (социальный налоговый вычет, ст. 219 НК РФ)</p>
+
+  <dl>
+    <dt>Образовательная организация</dt><dd>АНО ВО «Московский университет «Синергия», ИНН 9702078886</dd>
+    <dt>Договор</dt><dd>№ {{ contract.number }} от {{ contract.signed_on|date:"d.m.Y" }}</dd>
+    <dt>Обучающийся</dt><dd>{{ contract.student.full_name }}</dd>
+    <dt>Плательщик</dt><dd>{{ contract.payer }}</dd>
+    <dt>Отчётный год</dt><dd>{{ year }}</dd>
+    <dt>Сумма расходов на обучение</dt><dd><strong>{{ amount|rub }}</strong></dd>
+  </dl>
+
+  {% if payments %}
+  <table>
+    <tr><th>Дата оплаты</th><th>Способ</th><th>Операция</th><th class="num">Сумма</th></tr>
+    {% for payment in payments %}
+    <tr><td>{{ payment.paid_on|date:"d.m.Y" }}</td><td>{{ payment.get_method_display }}</td><td>{{ payment.transaction_id }}</td><td class="num">{{ payment.amount|rub }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>В {{ year }} году оплат по договору не поступало.</p>
+  {% endif %}
+
+  <p class="muted">Сформировано {{ today|date:"d.m.Y" }}. Документ носит информационный характер: официальная справка оформляется по форме, утверждённой приказом ФНС России от 18.10.2023 № ЕД-7-11/755@.</p>
+</article>
+{% endblock %}

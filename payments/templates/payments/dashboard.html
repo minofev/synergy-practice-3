@@ -1,0 +1,51 @@
+{% extends "payments/base.html" %}
+{% load money %}
+{% block content %}
+<h1>Сводка на {{ today|date:"d.m.Y" }}</h1>
+
+<div class="stats">
+  <div class="stat"><span>Договоров</span><strong>{{ contracts_count }}</strong><small>действующих: {{ active_count }}</small></div>
+  <div class="stat"><span>Начислено</span><strong>{{ total_amount|rub }}</strong></div>
+  <div class="stat"><span>Поступило</span><strong>{{ paid_amount|rub }}</strong></div>
+  <div class="stat stat-danger"><span>Просрочено</span><strong>{{ debt_amount|rub }}</strong><small>должников: {{ debtors_count }}</small></div>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h2>Наибольшая задолженность</h2>
+    {% if top_debtors %}
+    <table>
+      <tr><th>Договор</th><th>Студент</th><th class="num">Долг</th></tr>
+      {% for contract, summary in top_debtors %}
+      <tr>
+        <td><a href="{% url 'payments:contract_detail' contract.pk %}">{{ contract.number }}</a></td>
+        <td>{{ contract.student.full_name }}</td>
+        <td class="num">{{ summary.debt|rub }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <a href="{% url 'payments:debtors' %}">Все должники →</a>
+    {% else %}
+    <p class="muted">Просроченной задолженности нет.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Последние оплаты</h2>
+    {% if recent_payments %}
+    <table>
+      <tr><th>Дата</th><th>Студент</th><th class="num">Сумма</th></tr>
+      {% for payment in recent_payments %}
+      <tr class="{% if not payment.is_posted %}reversed{% endif %}">
+        <td>{{ payment.paid_on|date:"d.m.Y" }}</td>
+        <td><a href="{% url 'payments:contract_detail' payment.contract_id %}">{{ payment.contract.student.full_name }}</a></td>
+        <td class="num">{{ payment.amount|rub }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="muted">Оплат пока нет.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

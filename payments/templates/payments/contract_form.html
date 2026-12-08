@@ -1,0 +1,21 @@
+{% extends "payments/base.html" %}
+{% block title %}Новый договор{% endblock %}
+{% block content %}
+<h1>Новый договор</h1>
+<section class="card narrow">
+  <form method="post" class="form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field">
+        {{ field.label_tag }}
+        {{ field }}
+        {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <p class="muted">Студента нет в списке? <a href="{% url 'payments:student_create' %}">Добавить студента</a></p>
+    <button type="submit">Создать договор и график</button>
+  </form>
+</section>
+{% endblock %}

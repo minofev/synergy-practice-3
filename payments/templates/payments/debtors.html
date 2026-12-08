@@ -1,0 +1,28 @@
+{% extends "payments/base.html" %}
+{% load money %}
+{% block title %}Задолженность{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Просроченная задолженность на {{ today|date:"d.m.Y" }}</h1>
+  {% if rows %}<a class="button secondary" href="?format=csv">Выгрузить в CSV</a>{% endif %}
+</div>
+<section class="card">
+  {% if rows %}
+  <table>
+    <tr><th>Договор</th><th>Студент</th><th>Группа</th><th class="num">Долг</th><th>Просрочка с</th><th>Email</th></tr>
+    {% for contract, summary in rows %}
+    <tr>
+      <td><a href="{% url 'payments:contract_detail' contract.pk %}">{{ contract.number }}</a></td>
+      <td>{{ contract.student.full_name }}</td>
+      <td>{{ contract.student.group }}</td>
+      <td class="num">{{ summary.debt|rub }}</td>
+      <td>{{ summary.overdue_since|date:"d.m.Y" }}</td>
+      <td>{{ contract.student.email }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">Просроченной задолженности нет.</p>
+  {% endif %}
+</section>
+{% endblock %}

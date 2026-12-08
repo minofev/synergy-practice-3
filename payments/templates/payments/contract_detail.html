@@ -1,0 +1,116 @@
+{% extends "payments/base.html" %}
+{% load money %}
+{% block title %}{{ contract }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ contract }}</h1>
+    <p class="muted">{{ contract.student.full_name }}, группа {{ contract.student.group }}, учебный год {{ contract.academic_year }}</p>
+  </div>
+  <span class="badge badge-{{ contract.status }}">{{ contract.get_status_display }}</span>
+</div>
+
+<div class="stats">
+  <div class="stat"><span>Стоимость</span><strong>{{ summary.total|rub }}</strong><small>{{ contract.get_plan_display }}</small></div>
+  <div class="stat"><span>Оплачено</span><strong>{{ summary.paid|rub }}</strong><small>остаток {{ summary.remaining|rub }}</small></div>
+  <div class="stat {% if summary.debt %}stat-danger{% endif %}">
+    <span>Просрочено</span><strong>{{ summary.debt|rub }}</strong>
+    <small>{% if summary.overdue_since %}с {{ summary.overdue_since|date:"d.m.Y" }}{% else %}нет просрочки{% endif %}</small>
+  </div>
+  <div class="stat">
+    <span>Следующий платёж</span>
+    {% if summary.next_installment %}
+      <strong>{{ summary.next_installment.remaining|rub }}</strong>
+      <small>до {{ summary.next_installment.installment.due_date|date:"d.m.Y" }}</small>
+    {% else %}
+      <strong>—</strong>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h2>График платежей</h2>
+    <table>
+      <tr><th>№</th><th>Срок</th><th class="num">Сумма</th><th class="num">Оплачено</th><th>Состояние</th></tr>
+      {% for row in schedule %}
+      <tr>
+        <td>{{ row.installment.number }}</td>
+        <td>{{ row.installment.due_date|date:"d.m.Y" }}</td>
+        <td class="num">{{ row.installment.amount|rub }}</td>
+        <td class="num">{{ row.paid|rub }}</td>
+        <td><span class="badge badge-{{ row.status }}">{{ row.status_label }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="muted">Плательщик: {{ contract.payer }}. Договор заключён {{ contract.signed_on|date:"d.m.Y" }}.</p>
+  </section>
+
+  <section class="card">
+    {% if perms.payments.add_payment and contract.status == "active" %}
+    <h2>Провести оплату</h2>
+    <form method="post" action="{% url 'payments:payment_add' contract.pk %}" class="form">
+      {% csrf_token %}
+      {% for error in payment_form.non_field_errors %}<div class="alert alert-error">{{ error }}</div>{% endfor %}
+      {% for field in payment_form %}
+        <div class="field">
+          {{ field.label_tag }} {{ field }}
+          {% for error in field.errors %}<div class="error">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button type="submit">Провести</button>
+    </form>
+    {% endif %}
+
+    <h2>Справка для налогового вычета</h2>
+    <form method="get" action="{% url 'payments:tax_certificate' contract.pk %}" class="inline">
+      {{ certificate_form.year.label_tag }} {{ certificate_form.year }}
+      <button type="submit" class="secondary">Сформировать</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Оплаты</h2>
+  {% if payments %}
+  <table>
+    <tr><th>Дата</th><th class="num">Сумма</th><th>Способ</th><th>Операция</th><th>Провёл</th><th>Статус</th><th></th></tr>
+    {% for payment in payments %}
+    <tr class="{% if not payment.is_posted %}reversed{% endif %}">
+      <td>{{ payment.paid_on|date:"d.m.Y" }}</td>
+      <td class="num">{{ payment.amount|rub }}</td>
+      <td>{{ payment.get_method_display }}</td>
+      <td><code>{{ payment.transaction_id }}</code></td>
+      <td>{{ payment.created_by.get_full_name|default:payment.created_by.username }}</td>
+      <td>
+        {{ payment.get_status_display }}
+        {% if not payment.is_posted %}<br><small class="muted">{{ payment.reversal_reason }}</small>{% endif %}
+      </td>
+      <td>
+        {% if payment.is_posted and perms.payments.change_payment %}
+        <form method="post" action="{% url 'payments:payment_reverse' payment.pk %}" class="inline">
+          {% csrf_token %}
+          <input type="text" name="reason" placeholder="Причина" required maxlength="255">
+          <button type="submit" class="danger">Сторно</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">Оплат по договору ещё не было.</p>
+  {% endif %}
+</section>
+
+{% if audit %}
+<section class="card">
+  <h2>История действий</h2>
+  <table>
+    {% for entry in audit %}
+    <tr><td>{{ entry.created_at|date:"d.m.Y H:i" }}</td><td>{{ entry.user.get_full_name|default:entry.user.username }}</td><td>{{ entry.get_action_display }}</td><td>{{ entry.details }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

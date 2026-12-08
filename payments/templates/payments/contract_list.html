@@ -1,0 +1,36 @@
+{% extends "payments/base.html" %}
+{% load money %}
+{% block title %}Договоры{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Договоры</h1>
+  {% if perms.payments.add_contract %}<a class="button" href="{% url 'payments:contract_create' %}">Новый договор</a>{% endif %}
+</div>
+
+<form method="get" class="filters card">
+  <label>{{ form.query.label }} <input type="search" name="query" value="{{ form.query.value|default:'' }}" placeholder="Номер, фамилия, группа"></label>
+  <label>{{ form.status.label }} {{ form.status }}</label>
+  <button type="submit">Найти</button>
+</form>
+
+<section class="card">
+  {% if contracts %}
+  <table>
+    <tr><th>Номер</th><th>Студент</th><th>Группа</th><th>Учебный год</th><th>Порядок оплаты</th><th class="num">Стоимость</th><th>Статус</th></tr>
+    {% for contract in contracts %}
+    <tr>
+      <td><a href="{% url 'payments:contract_detail' contract.pk %}">{{ contract.number }}</a></td>
+      <td>{{ contract.student.full_name }}</td>
+      <td>{{ contract.student.group }}</td>
+      <td>{{ contract.academic_year }}</td>
+      <td>{{ contract.get_plan_display }}</td>
+      <td class="num">{{ contract.total_amount|rub }}</td>
+      <td><span class="badge badge-{{ contract.status }}">{{ contract.get_status_display }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">Договоры не найдены.</p>
+  {% endif %}
+</section>
+{% endblock %}
