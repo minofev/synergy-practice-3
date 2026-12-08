@@ -4,7 +4,7 @@ from datetime import date
 from decimal import ROUND_DOWN, Decimal
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from .models import AuditLog, Contract, Installment, Payment
@@ -62,7 +62,16 @@ def create_contract(contract: Contract, first_due_date: date, user) -> Contract:
     return contract
 
 
+def with_paid_total(contracts):
+    return contracts.annotate(
+        paid_sum=Sum("payments__amount", filter=Q(payments__status=Payment.Status.POSTED))
+    ).prefetch_related("installments")
+
+
 def paid_total(contract: Contract) -> Decimal:
+    # Если договор получен через with_paid_total, сумма уже посчитана в том же запросе
+    if hasattr(contract, "paid_sum"):
+        return contract.paid_sum or ZERO
     result = contract.payments.filter(status=Payment.Status.POSTED).aggregate(total=Sum("amount"))["total"]
     return result or ZERO
 
@@ -87,11 +96,12 @@ class InstallmentState:
         }[self.status]
 
 
-def schedule_state(contract: Contract, on_date: date) -> list[InstallmentState]:
+def schedule_state(contract: Contract, on_date: date, paid: Decimal | None = None) -> list[InstallmentState]:
     """Распределяет оплаты по графику по очереди: сначала гасится самый ранний платёж."""
-    available = paid_total(contract)
+    available = paid_total(contract) if paid is None else paid
     states = []
-    for installment in contract.installments.order_by("number"):
+    # Порядок по номеру задан в Meta модели, order_by здесь сбросил бы prefetch_related
+    for installment in contract.installments.all():
         paid = min(available, installment.amount)
         available -= paid
         if paid == installment.amount:
@@ -118,8 +128,8 @@ class ContractSummary:
 
 
 def contract_summary(contract: Contract, on_date: date) -> ContractSummary:
-    states = schedule_state(contract, on_date)
     paid = paid_total(contract)
+    states = schedule_state(contract, on_date, paid)
     due = sum((s.installment.amount for s in states if s.installment.due_date < on_date), ZERO)
     overdue = [s for s in states if s.status == "overdue"]
     upcoming = [s for s in states if s.status in ("upcoming", "partial")]
@@ -205,7 +215,7 @@ def reverse_payment(payment: Payment, *, reason: str, user) -> Payment:
 
 def debtors(on_date: date) -> list[tuple[Contract, ContractSummary]]:
     result = []
-    contracts = Contract.objects.filter(status=Contract.Status.ACTIVE).select_related("student")
+    contracts = with_paid_total(Contract.objects.filter(status=Contract.Status.ACTIVE).select_related("student"))
     for contract in contracts:
         summary = contract_summary(contract, on_date)
         if summary.debt > 0:

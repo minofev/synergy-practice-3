@@ -94,6 +94,22 @@ class SummaryTests(TestCase):
         pay(self.contract, self.user, "100000.00")
         self.assertEqual(services.debtors(TODAY), [])
 
+    def test_debtors_query_count_does_not_grow(self):
+        for i in range(5):
+            contract = make_contract(self.user, number=f"ДО-Н{i}", total="100000.00", plan=Contract.Plan.MONTHLY)
+            pay(contract, self.user, f"{(i + 1) * 5000}.00", transaction_id=f"N{i}")
+        pay(self.contract, self.user, "15000.00", transaction_id="N-reversed")
+        services.reverse_payment(Payment.objects.get(transaction_id="N-reversed"), reason="тест", user=self.user)
+
+        # договоры, студенты и сумма оплат одним запросом, график вторым
+        with self.assertNumQueries(2):
+            result = services.debtors(TODAY)
+
+        self.assertEqual(len(result), 6)
+        for contract, summary in result:
+            fresh = Contract.objects.get(pk=contract.pk)
+            self.assertEqual(summary, services.contract_summary(fresh, TODAY))
+
 
 class RegisterPaymentTests(TestCase):
     def setUp(self):
