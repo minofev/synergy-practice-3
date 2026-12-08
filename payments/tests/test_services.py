@@ -111,6 +111,35 @@ class SummaryTests(TestCase):
             self.assertEqual(summary, services.contract_summary(fresh, TODAY))
 
 
+class TerminateContractTests(TestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.contract = make_contract(self.user)
+
+    def test_terminated_contract_is_logged_and_closed_for_payments(self):
+        pay(self.contract, self.user, "20000.00")
+        services.terminate_contract(self.contract, reason="Приказ об отчислении № 15", user=self.user)
+
+        self.contract.refresh_from_db()
+        self.assertEqual(self.contract.status, Contract.Status.TERMINATED)
+        entry = AuditLog.objects.get(action=AuditLog.Action.CONTRACT_TERMINATED)
+        self.assertIn("Приказ об отчислении № 15", entry.details)
+        self.assertIn("20000.00", entry.details)
+        with self.assertRaises(services.PaymentError):
+            pay(self.contract, self.user, "1000.00")
+
+    def test_reason_is_required(self):
+        with self.assertRaises(services.PaymentError):
+            services.terminate_contract(self.contract, reason="  ", user=self.user)
+        self.contract.refresh_from_db()
+        self.assertEqual(self.contract.status, Contract.Status.ACTIVE)
+
+    def test_second_termination_is_rejected(self):
+        services.terminate_contract(self.contract, reason="Заявление", user=self.user)
+        with self.assertRaises(services.PaymentError):
+            services.terminate_contract(self.contract, reason="Заявление", user=self.user)
+
+
 class RegisterPaymentTests(TestCase):
     def setUp(self):
         self.user = make_user()

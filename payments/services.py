@@ -71,9 +71,11 @@ def with_paid_total(contracts):
 def paid_total(contract: Contract) -> Decimal:
     # Если договор получен через with_paid_total, сумма уже посчитана в том же запросе
     if hasattr(contract, "paid_sum"):
-        return contract.paid_sum or ZERO
-    result = contract.payments.filter(status=Payment.Status.POSTED).aggregate(total=Sum("amount"))["total"]
-    return result or ZERO
+        result = contract.paid_sum
+    else:
+        result = contract.payments.filter(status=Payment.Status.POSTED).aggregate(total=Sum("amount"))["total"]
+    # SQLite возвращает сумму без копеек (20000 вместо 20000.00)
+    return (result or ZERO).quantize(CENT)
 
 
 @dataclass
@@ -213,6 +215,27 @@ def reverse_payment(payment: Payment, *, reason: str, user) -> Payment:
     return payment
 
 
+@transaction.atomic
+def terminate_contract(contract: Contract, *, reason: str, user) -> Contract:
+    contract = Contract.objects.select_for_update().get(pk=contract.pk)
+    reason = reason.strip()
+
+    if contract.status == Contract.Status.TERMINATED:
+        raise PaymentError("Договор уже расторгнут.")
+    if not reason:
+        raise PaymentError("Укажите основание расторжения.")
+
+    contract.status = Contract.Status.TERMINATED
+    contract.save(update_fields=["status"])
+    AuditLog.objects.create(
+        user=user,
+        action=AuditLog.Action.CONTRACT_TERMINATED,
+        contract=contract,
+        details=f"Основание: {reason}. Оплачено на дату расторжения {paid_total(contract)} руб.",
+    )
+    return contract
+
+
 def debtors(on_date: date) -> list[tuple[Contract, ContractSummary]]:
     result = []
     contracts = with_paid_total(Contract.objects.filter(status=Contract.Status.ACTIVE).select_related("student"))
@@ -227,4 +250,4 @@ def paid_in_year(contract: Contract, year: int) -> Decimal:
     result = contract.payments.filter(status=Payment.Status.POSTED, paid_on__year=year).aggregate(
         total=Sum("amount")
     )["total"]
-    return result or ZERO
+    return (result or ZERO).quantize(CENT)

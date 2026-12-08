@@ -54,6 +54,10 @@ class ReversalForm(forms.Form):
     reason = forms.CharField(label="Причина сторнирования", max_length=255)
 
 
+class TerminationForm(forms.Form):
+    reason = forms.CharField(label="Основание расторжения", max_length=255)
+
+
 class ContractFilterForm(forms.Form):
     query = forms.CharField(label="Поиск", required=False)
     status = forms.ChoiceField(

@@ -36,6 +36,15 @@ class AccessTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(Payment.objects.count(), 0)
 
+    def test_specialist_cannot_terminate_contract(self):
+        self.client.force_login(self.specialist)
+        detail = self.client.get(reverse("payments:contract_detail", args=[self.contract.pk]))
+        self.assertNotContains(detail, "Расторжение договора")
+        response = self.client.post(reverse("payments:contract_terminate", args=[self.contract.pk]), {"reason": "x"})
+        self.assertEqual(response.status_code, 403)
+        self.contract.refresh_from_db()
+        self.assertEqual(self.contract.status, Contract.Status.ACTIVE)
+
     def test_specialist_cannot_open_audit_log(self):
         self.client.force_login(self.specialist)
         self.assertEqual(self.client.get(reverse("payments:audit_log")).status_code, 403)
@@ -118,6 +127,15 @@ class AccountantFlowTests(TestCase):
         self.assertContains(response, "сторнирована")
         payment.refresh_from_db()
         self.assertFalse(payment.is_posted)
+
+    def test_termination_through_form(self):
+        contract = make_contract(self.user)
+        url = reverse("payments:contract_terminate", args=[contract.pk])
+        response = self.client.post(url, {"reason": "Приказ об отчислении"}, follow=True)
+        self.assertContains(response, "расторгнут")
+        self.assertNotContains(response, "Провести оплату")
+        contract.refresh_from_db()
+        self.assertEqual(contract.status, Contract.Status.TERMINATED)
 
     def test_debtors_csv_export(self):
         contract = make_contract(self.user, total="100000.00", plan="full")

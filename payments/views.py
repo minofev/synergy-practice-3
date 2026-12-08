@@ -9,7 +9,15 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import services
-from .forms import CertificateForm, ContractFilterForm, ContractForm, PaymentForm, ReversalForm, StudentForm
+from .forms import (
+    CertificateForm,
+    ContractFilterForm,
+    ContractForm,
+    PaymentForm,
+    ReversalForm,
+    StudentForm,
+    TerminationForm,
+)
 from .models import AuditLog, Contract, Payment
 
 
@@ -128,6 +136,24 @@ def payment_reverse(request, pk):
         else:
             messages.success(request, f"Оплата {payment.transaction_id} сторнирована.")
     return redirect("payments:contract_detail", pk=payment.contract_id)
+
+
+@login_required
+@permission_required("payments.change_contract", raise_exception=True)
+@require_POST
+def contract_terminate(request, pk):
+    contract = get_object_or_404(Contract, pk=pk)
+    form = TerminationForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Укажите основание расторжения.")
+    else:
+        try:
+            services.terminate_contract(contract, reason=form.cleaned_data["reason"], user=request.user)
+        except services.PaymentError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f"{contract} расторгнут.")
+    return redirect("payments:contract_detail", pk=pk)
 
 
 @login_required

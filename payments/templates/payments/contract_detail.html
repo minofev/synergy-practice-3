@@ -67,6 +67,16 @@
       {{ certificate_form.year.label_tag }} {{ certificate_form.year }}
       <button type="submit" class="secondary">Сформировать</button>
     </form>
+
+    {% if perms.payments.change_contract and contract.status != "terminated" %}
+    <h2>Расторжение договора</h2>
+    <form method="post" action="{% url 'payments:contract_terminate' contract.pk %}" class="inline"
+          onsubmit="return confirm('Расторгнуть договор? Оплаты по нему больше не будут приниматься.');">
+      {% csrf_token %}
+      <input type="text" name="reason" placeholder="Например, приказ об отчислении" required maxlength="255">
+      <button type="submit" class="danger">Расторгнуть</button>
+    </form>
+    {% endif %}
   </section>
 </div>
 

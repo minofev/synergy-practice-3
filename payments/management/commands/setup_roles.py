@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand
 ROLES = {
     "Бухгалтер": [
         "view_student", "add_student",
-        "view_contract", "add_contract",
+        "view_contract", "add_contract", "change_contract",
         "view_payment", "add_payment", "change_payment",
         "view_auditlog",
     ],
