@@ -86,6 +86,7 @@ input, select {
 }
 form.inline { display: flex; gap: 8px; align-items: center; margin: 0; }
 form.inline input { width: auto; }
+form.inline input[type="text"] { flex: 1; min-width: 140px; }
 .filters { display: flex; gap: 16px; align-items: flex-end; }
 .filters label { display: grid; gap: 4px; flex: 1; }
 
@@ -111,6 +112,9 @@ button.link { background: none; padding: 0; color: #dfe6ff; }
 .error { color: var(--danger); font-size: 0.85rem; }
 .errorlist { color: var(--danger); margin: 0 0 12px; padding-left: 18px; }
 .muted { color: var(--muted); }
+
+.pager { display: flex; gap: 20px; align-items: center; justify-content: center; padding-top: 4px; }
+.pager span { color: var(--muted); font-size: 0.9rem; }
 
 .login { max-width: 380px; margin: 80px auto; }
 .login form { display: grid; gap: 12px; }

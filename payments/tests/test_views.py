@@ -167,6 +167,17 @@ class AccountantFlowTests(TestCase):
         response = self.client.get(reverse("payments:tax_certificate", args=[contract.pk]), {"year": "abc"})
         self.assertRedirects(response, reverse("payments:contract_detail", args=[contract.pk]))
 
+    def test_contract_list_is_paginated_and_keeps_filter(self):
+        for i in range(55):
+            make_contract(self.user, number=f"ДО-{i:03}")
+        response = self.client.get(reverse("payments:contract_list"), {"query": "ДО-0"})
+        self.assertEqual(len(response.context["contracts"]), 50)
+        self.assertContains(response, "Страница 1 из 2, всего договоров: 55")
+        self.assertContains(response, "?query=%D0%94%D0%9E-0&amp;page=2")
+
+        response = self.client.get(reverse("payments:contract_list"), {"query": "ДО-0", "page": 2})
+        self.assertEqual(len(response.context["contracts"]), 5)
+
     def test_search_contracts(self):
         make_contract(self.user, number="ДО-111")
         response = self.client.get(reverse("payments:contract_list"), {"query": "ЦЭБ-241"})

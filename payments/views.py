@@ -2,6 +2,7 @@ import csv
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.paginator import Paginator
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,6 +20,8 @@ from .forms import (
     TerminationForm,
 )
 from .models import AuditLog, Contract, Payment
+
+CONTRACTS_PER_PAGE = 50
 
 
 @login_required
@@ -59,7 +62,8 @@ def contract_list(request):
             )
         if form.cleaned_data["status"]:
             contracts = contracts.filter(status=form.cleaned_data["status"])
-    return render(request, "payments/contract_list.html", {"form": form, "contracts": contracts})
+    page = Paginator(contracts, CONTRACTS_PER_PAGE).get_page(request.GET.get("page"))
+    return render(request, "payments/contract_list.html", {"form": form, "contracts": page.object_list, "page": page})
 
 
 @login_required
